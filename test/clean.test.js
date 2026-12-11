@@ -128,6 +128,8 @@ test("integration: real data has 8 services, 239 usable rows, and the expected q
   const expectedSpend = result.records.reduce((sum, record) => sum + (Number.isFinite(record.cost_usd) ? record.cost_usd : 0), 0);
   assert.equal(periodMetrics(result.records).totalSpend, expectedSpend);
   const summary = buildSummary(result.records);
+  assert.equal(summary.latestDate, "2026-10-30");
   assert.equal(summary.services.find((service) => service.service === "search").status, "Critical");
   assert.equal(summary.insights.some((insight) => insight.service === "search" && insight.severity === "Critical"), true);
+  assert.equal(buildSummary(result.records, { from: "2026-10-01", to: "2026-10-30" }).metrics.unavailableCostCount, 1);
 });
