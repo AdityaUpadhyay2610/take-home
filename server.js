@@ -91,4 +91,4 @@ if (require.main === module) {
   app.listen(port, () => console.log(`Service usage dashboard listening on http://localhost:${port} (data as of ${latestDate || "unavailable"})`));
 }
 
-module.exports = { app, records, issues, latestDate, minDate, services, filteredRecords, getFilters };
+module.exports = app;
