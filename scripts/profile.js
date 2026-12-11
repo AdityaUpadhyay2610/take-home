@@ -62,6 +62,8 @@ for(const s of services)for(const k of numKeys){
  for(const r of cleaned.filter(r=>norm(r.service)===s&&typeof r[k]==="number"&&(r[k]<lo||r[k]>hi)))outliers.push({service:s,field:k,date:r.date,value:r[k],low:lo,high:hi});
 }
 add("within-service IQR outlier values after duplicate cleanup",outliers.length,{details:outliers});
-const output={file,rawRecords:rows.length,recordsAfterDuplicateCleanup:cleaned.length,fields:keys,schema,rawServiceNames:svcRaw,canonicalServices:services,dateFormats,issues};
+const {cleanData}=require("../src/clean");
+const cleanedData=cleanData(rows);
+const output={file,rawRecords:rows.length,recordsAfterDuplicateCleanup:cleaned.length,fields:keys,schema,rawServiceNames:svcRaw,canonicalServices:services,dateFormats,issues,cleanedRecordCount:cleanedData.records.length,cleaningLog:cleanedData.issues};
 console.log(JSON.stringify(output,null,2));
 

@@ -71,6 +71,18 @@ test("tiny error-rate bases do not trigger the relative critical or warning rule
   assert.equal(summary.services[0].insight, null);
 });
 
+test("a material but sub-critical error-rate increase is Watch", () => {
+  const records = [
+    row("2026-10-01", { requests: 10000, errors: 50, p95_ms: 100 }),
+    row("2026-10-02", { requests: 10000, errors: 50, p95_ms: 100 }),
+    row("2026-10-03", { requests: 10000, errors: 70, p95_ms: 100 }),
+    row("2026-10-04", { requests: 10000, errors: 70, p95_ms: 100 }),
+  ];
+  const summary = buildSummary(records, { from: "2026-10-01", to: "2026-10-04" });
+  assert.equal(summary.services[0].status, "Watch");
+  assert.match(summary.services[0].insight.message, /error rate is 0\.70%, up 40%/);
+});
+
 test("p95 and cost-per-million thresholds create the expected service states", () => {
   const p95Records = [
     row("2026-10-01", { errors: 10, p95_ms: 250 }),
