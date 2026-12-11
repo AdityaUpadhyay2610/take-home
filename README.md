@@ -55,7 +55,7 @@ The cleaning log has five issue groups with six affected items: two unavailable 
 ## Dashboard metrics and insights
 
 - **Weighted error rate:** total errors divided by total requests. A rise signals worsening reliability.
-- **Peak service p95:** highest reported service-day p95 in the current focus window, with the service and date, to direct investigation to the slowest service.
+- **Worst single-day p95:** highest reported service-day p95 in the selected range, with the service and date, to direct investigation to the slowest service. The service table shows average daily p95 separately.
 - **Spend:** total available spend and cost per 1M requests. The latter helps separate traffic growth from rising unit cost. The card notes unavailable costs in the selected date range.
 - **Needs attention:** shows Critical and Watch service counts. Error-rate, p95, and cost rules are all defined in `THRESHOLDS` in `src/metrics.js`.
 
@@ -66,23 +66,23 @@ Approved thresholds:
 - Cost per 1M requests is Watch when it rises at least 25%.
 - Search errors and p95 values outside the service's 30-day IQR range are incident signals in Needs attention.
 
-For a selected range of 14 or more days, the focus window is the last seven days and the comparison is the preceding seven. For ranges of 4–13 days, equal-length halves are compared; when the range has an odd number of days, the middle day is left out of the trend comparison. Ranges under four days have no trend arrows. No percentage change is shown if its prior value is zero or unavailable. Charts use the full selected date range; KPI values, service-table values, and status use the focus window.
+The focus window, KPI values, service-table values, and status use the full selected date range. When the dataset contains observations in the immediately preceding range of the same length, trends compare those two ranges. If there is no preceding data, ranges of four or more days fall back to equal-length halves; an odd middle day is omitted from that fallback trend. Ranges under four days with no prior data have no trend arrows. No percentage change is shown if its prior value is zero or unavailable. Charts also use the full selected date range.
 
 ## API
 
 - `GET /api/services` — canonical service names and dataset date bounds.
 - `GET /api/usage?service=&from=&to=` — cleaned rows, sorted by date and service.
-- `GET /api/summary?service=&from=&to=` — focus-window metrics, comparison periods, service status, and insights.
+- `GET /api/summary?service=&from=&to=` — selected-range metrics, comparison periods, service status, and insights.
 - `GET /api/data-quality` — the cleaning and coverage issue log, including the quarantined row evidence.
 
 Dates must be real `YYYY-MM-DD` dates, `from` must not be after `to`, and an unknown service returns a clear 400 response. Dashboard filter changes are saved to the URL.
 
 ## Verification
 
-- `npm test`: 23 tests pass, including tiny fixtures for cleaning rules, metric calculations, threshold behavior, and an integration test using the real JSON file.
+- `npm test`: 25 tests pass, including tiny fixtures for cleaning rules, metric calculations, threshold behavior, and an integration test using the real JSON file.
 - `npm run profile`: confirms 241 raw rows and 239 cleaned records.
 - Started the server and used `curl` against all four API endpoints. `/api/services` returned eight services; the search usage request returned three rows; `/api/data-quality` returned five issue groups; an invalid date returned HTTP 400.
-- Manual weighted search calculation for Oct 28–30: 23,958 errors / 772,842 requests = **3.10%**. For Oct 24–26: 10,387 / 540,699 = **1.92%**, a **61.37%** relative increase. `/api/summary` returned the same 3.10% and 61.37%. This seven-day selection uses three-day halves and leaves Oct 27 out of the comparison, per the range rule.
+- Manual weighted search calculation for the default Oct 24–30 view: 42,156 errors / 1,564,182 requests = **2.70%**. For Oct 17–23: 13,495 / 1,605,568 = **0.84%**. Average daily p95 is **1,059 ms** versus **331 ms**. `/api/summary` uses these full equal-length ranges for the KPIs, table, status, and trends.
 - `npm install` completed with zero reported vulnerabilities.
 
 ## Not done and one change I'd make

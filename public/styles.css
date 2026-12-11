@@ -110,11 +110,12 @@ h2 { margin: 0; font-size: 16px; line-height: 1.3; letter-spacing: -.015em; }
 .spend-divider { height: 61px; background: var(--line); }
 .mini-label { display: block; margin-bottom: 4px; color: var(--muted); font-size: 10px; font-weight: 650; }
 .kpi-value-small { font-size: clamp(20px, 2.5vw, 25px); }
-.chart-grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 15px; }
-.chart-card { min-width: 0; padding: 18px 19px 15px; }
+.chart-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: stretch; gap: 15px; min-width: 0; }
+.chart-card { min-width: 0; overflow: hidden; padding: 18px 19px 15px; }
 .chart-card .section-heading { align-items: flex-start; margin-bottom: 12px; }
 .range-label { color: var(--muted); font-size: 10px; white-space: nowrap; }
 .chart-wrap { position: relative; height: 258px; }
+.chart-wrap canvas { display: block; max-width: 100%; }
 .chart-fallback { margin: 0; padding: 20px; color: var(--muted); font-size: 12px; }
 .table-panel { padding: 19px 20px 7px; }
 .table-heading { align-items: end; margin-bottom: 10px; }
@@ -175,7 +176,9 @@ th:first-child, td:first-child { padding-left: 4px; }
   .header-meta { gap: 6px; font-size: 10px; }
   main { gap: 13px; }
   .attention-panel { padding: 17px 14px; }
-  .attention-heading { gap: 8px; }
+  .attention-heading { flex-wrap: wrap; gap: 8px; }
+  .attention-heading > div { min-width: 0; }
+  .attention-state { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
   h1 { font-size: 18px; }
   .attention-state { padding: 6px 8px; font-size: 9px; }
   .insight-item { grid-template-columns: 61px minmax(0, 1fr); gap: 8px; padding: 10px; }
@@ -199,4 +202,21 @@ th:first-child, td:first-child { padding-left: 4px; }
   .search-field { width: 100%; }
   .table-window-note { line-height: 1.5; }
   tbody td { height: 46px; }
+}
+
+@media print {
+  :root { color-scheme: light; --bg: #fff; --surface: #fff; --surface-soft: #fff; --ink: #172230; --muted: #4d5b69; --line: #d8dee6; --shadow: none; }
+  body { min-width: 0; background: #fff; }
+  .app-shell { max-width: none; padding: 0; }
+  main { gap: 10px; }
+  .topbar { margin-bottom: 12px; }
+  .panel, .attention-panel { box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
+  .chart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; break-inside: avoid; page-break-inside: avoid; }
+  .chart-card { min-width: 0; overflow: visible; padding: 10px; break-inside: avoid; page-break-inside: avoid; }
+  .chart-card .section-heading { align-items: flex-start; flex-wrap: wrap; gap: 5px; }
+  .chart-wrap { height: 180px; max-width: 100%; }
+  .chart-wrap canvas { max-width: 100% !important; }
+  .filter-panel, .button, .search-field, .footer-note { display: none !important; }
+  .table-scroll { overflow: visible; }
+  table { white-space: normal; }
 }

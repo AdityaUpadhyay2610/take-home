@@ -118,7 +118,9 @@ function renderKpis(summary) {
   $("#service-chart-range-label").textContent = `${formatDate(focus.from)} – ${formatDate(focus.to)} · lower is better`;
   const comparison = summary.comparison;
   $("#table-window-note").textContent = comparison.trendAvailable
-    ? `KPI values and service status use ${formatDate(comparison.current.from)}–${formatDate(comparison.current.to)}; trends compare ${formatDate(comparison.previous.from)}–${formatDate(comparison.previous.to)}. Charts use the selected range.`
+    ? comparison.mode === "halves-fallback"
+      ? `KPI, table, and status values use the full selected range (${formatDate(summary.focusWindow.from)}–${formatDate(summary.focusWindow.to)}). With no earlier data, trends compare the selected range's two halves. Charts use the selected range.`
+      : `KPI, table, and status values use ${formatDate(summary.focusWindow.from)}–${formatDate(summary.focusWindow.to)}; trends compare the immediately preceding range, ${formatDate(comparison.previous.from)}–${formatDate(comparison.previous.to)}. Charts use the selected range.`
     : `No comparison window is available for this range; trend arrows are hidden. KPI values and status use ${formatDate(focus.from)}–${formatDate(focus.to)}.`;
 }
 

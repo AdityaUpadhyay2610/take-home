@@ -27,25 +27,23 @@ function dayToDate(day) {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
 }
 
-function comparisonWindows(from, to) {
+function comparisonWindows(from, to, availableRecords = []) {
   const start = dateToDay(from);
   const end = dateToDay(to);
   const days = end - start + 1;
-  if (days < 4) return { mode: "none", current: { from, to }, previous: null, trendAvailable: false, days };
-  if (days >= 14) {
-    return {
-      mode: "last-7-vs-prior-7",
-      current: { from: dayToDate(end - 6), to },
-      previous: { from: dayToDate(end - 13), to: dayToDate(end - 7) },
-      trendAvailable: true,
-      days,
-    };
+  const focus = { from, to };
+  const previousRange = { from: dayToDate(start - days), to: dayToDate(start - 1) };
+  const hasPriorData = availableRecords.some((row) => inWindow(row, previousRange));
+  if (hasPriorData) {
+    return { mode: "same-length-prior", focus, current: focus, previous: previousRange, trendAvailable: true, days };
   }
+  if (days < 4) return { mode: "none", focus, current: focus, previous: null, trendAvailable: false, days };
+
   const half = Math.floor(days / 2);
   const current = { from: dayToDate(end - half + 1), to };
   const previous = { from, to: dayToDate(start + half - 1) };
   const skipped = days % 2 ? [dayToDate(start + half)] : [];
-  return { mode: "halves", current, previous, trendAvailable: true, days, skipped };
+  return { mode: "halves-fallback", focus, current, previous, trendAvailable: true, days, skipped };
 }
 
 function inWindow(row, window) {
@@ -116,20 +114,20 @@ function servicePeriod(records, service, window) {
   return periodMetrics(records.filter((row) => row.service === service && inWindow(row, window)));
 }
 
-function changeLabel(current, previous, metricName) {
+function changeLabel(current, previous) {
   const change = percentChange(current, previous);
   if (change === null) return "";
   const sign = change > 0 ? "up" : change < 0 ? "down" : "unchanged";
   return `, ${sign} ${Math.abs(change).toFixed(0)}% versus the prior period`;
 }
 
-function assessService(service, current, previous, outliers, selectedWindow) {
+function assessService(service, current, trendCurrent, previous, outliers) {
   const label = service.charAt(0).toUpperCase() + service.slice(1);
   const reasons = [];
   let severity = "Healthy";
-  const rateChange = percentChange(current.errorRate, previous.errorRate);
-  const p95Change = percentChange(current.averageP95Ms, previous.averageP95Ms);
-  const costChange = percentChange(current.costPerMillion, previous.costPerMillion);
+  const rateChange = percentChange(trendCurrent.errorRate, previous.errorRate);
+  const p95Change = percentChange(trendCurrent.averageP95Ms, previous.averageP95Ms);
+  const costChange = percentChange(trendCurrent.costPerMillion, previous.costPerMillion);
   const setSeverity = (value) => {
     if (value === "Critical" || (value === "Watch" && severity === "Healthy")) severity = value;
   };
@@ -141,10 +139,10 @@ function assessService(service, current, previous, outliers, selectedWindow) {
       || (rateChange !== null && rateChange >= THRESHOLDS.errorRate.warningRelativePct && current.errorRate >= THRESHOLDS.errorRate.warningRelativeMin);
     if (critical) {
       setSeverity("Critical");
-      reasons.push(`${label} error rate is ${(current.errorRate * 100).toFixed(2)}%${changeLabel(current.errorRate, previous.errorRate, "error rate")}.`);
+      reasons.push(`${label} error rate is ${(current.errorRate * 100).toFixed(2)}%${changeLabel(trendCurrent.errorRate, previous.errorRate)}.`);
     } else if (warning) {
       setSeverity("Watch");
-      reasons.push(`${label} error rate is ${(current.errorRate * 100).toFixed(2)}%${changeLabel(current.errorRate, previous.errorRate, "error rate")}.`);
+      reasons.push(`${label} error rate is ${(current.errorRate * 100).toFixed(2)}%${changeLabel(trendCurrent.errorRate, previous.errorRate)}.`);
     }
   }
 
@@ -155,10 +153,10 @@ function assessService(service, current, previous, outliers, selectedWindow) {
       || (p95Change !== null && p95Change >= THRESHOLDS.p95Ms.warningRelativePct);
     if (critical) {
       setSeverity("Critical");
-      reasons.push(`${label} average daily p95 is ${Math.round(current.averageP95Ms).toLocaleString("en-US")} ms${changeLabel(current.averageP95Ms, previous.averageP95Ms, "p95")}.`);
+      reasons.push(`${label} average daily p95 is ${Math.round(current.averageP95Ms).toLocaleString("en-US")} ms${changeLabel(trendCurrent.averageP95Ms, previous.averageP95Ms)}.`);
     } else if (warning) {
       setSeverity("Watch");
-      reasons.push(`${label} average daily p95 is ${Math.round(current.averageP95Ms).toLocaleString("en-US")} ms${changeLabel(current.averageP95Ms, previous.averageP95Ms, "p95")}.`);
+      reasons.push(`${label} average daily p95 is ${Math.round(current.averageP95Ms).toLocaleString("en-US")} ms${changeLabel(trendCurrent.averageP95Ms, previous.averageP95Ms)}.`);
     }
   }
 
@@ -191,7 +189,11 @@ function assessService(service, current, previous, outliers, selectedWindow) {
     errors: current.errors,
     errorRate: current.errorRate,
     errorRateChangePct: rateChange,
+    previousErrorRate: previous.errorRate,
+    previousRequests: previous.requests,
+    previousErrors: previous.errors,
     averageP95Ms: current.averageP95Ms,
+    previousAverageP95Ms: previous.averageP95Ms,
     peakP95Ms: current.peakP95?.valueMs ?? null,
     peakP95Date: current.peakP95?.date ?? null,
     totalSpend: current.totalSpend,
@@ -212,20 +214,23 @@ function buildSummary(records, options = {}) {
   const serviceFilter = options.service ? String(options.service).toLowerCase() : null;
   const datasetServices = [...new Set(allRecords.map((row) => row.service))].sort();
   const selectedServices = serviceFilter ? [serviceFilter] : datasetServices;
-  const windows = comparisonWindows(from, to);
-  const visibleRecords = allRecords.filter((row) => (!serviceFilter || row.service === serviceFilter) && inWindow(row, windows.current));
+  const windows = comparisonWindows(from, to, allRecords);
+  const visibleRecords = allRecords.filter((row) => (!serviceFilter || row.service === serviceFilter) && inWindow(row, windows.focus));
+  const trendCurrentRecords = allRecords.filter((row) => (!serviceFilter || row.service === serviceFilter) && inWindow(row, windows.current));
   const previousRecords = windows.previous
     ? allRecords.filter((row) => (!serviceFilter || row.service === serviceFilter) && inWindow(row, windows.previous))
     : [];
   const currentOverall = periodMetrics(visibleRecords);
+  const trendCurrentOverall = periodMetrics(trendCurrentRecords);
   const previousOverall = periodMetrics(previousRecords);
   const selectedUnavailableCostCount = allRecords.filter((row) => (!serviceFilter || row.service === serviceFilter)
     && row.date >= from && row.date <= to && (!Number.isFinite(row.cost_usd) || row.cost_usd < 0)).length;
-  const outliers = findIncidentOutliers(allRecords.filter((row) => !serviceFilter || row.service === serviceFilter), windows.current);
+  const outliers = findIncidentOutliers(allRecords.filter((row) => !serviceFilter || row.service === serviceFilter), windows.focus);
   const serviceMetrics = selectedServices.map((service) => {
-    const current = servicePeriod(allRecords, service, windows.current);
+    const current = servicePeriod(allRecords, service, windows.focus);
+    const trendCurrent = servicePeriod(allRecords, service, windows.current);
     const previous = windows.previous ? servicePeriod(allRecords, service, windows.previous) : periodMetrics([]);
-    return assessService(service, current, previous, outliers, windows.current);
+    return assessService(service, current, trendCurrent, previous, outliers);
   });
   const insights = serviceMetrics.map((item) => item.insight).filter(Boolean).sort((a, b) => {
     const order = { Critical: 0, Watch: 1, Healthy: 2 };
@@ -233,16 +238,16 @@ function buildSummary(records, options = {}) {
   });
   const critical = serviceMetrics.filter((item) => item.status === "Critical").length;
   const watch = serviceMetrics.filter((item) => item.status === "Watch").length;
-  const peakChange = percentChange(currentOverall.peakP95?.valueMs, previousOverall.peakP95?.valueMs);
+  const peakChange = percentChange(trendCurrentOverall.peakP95?.valueMs, previousOverall.peakP95?.valueMs);
   const metrics = {
     errorRate: currentOverall.errorRate,
-    errorRateChangePct: windows.trendAvailable ? percentChange(currentOverall.errorRate, previousOverall.errorRate) : null,
+    errorRateChangePct: windows.trendAvailable ? percentChange(trendCurrentOverall.errorRate, previousOverall.errorRate) : null,
     peakP95: currentOverall.peakP95,
     peakP95ChangePct: windows.trendAvailable ? peakChange : null,
     totalSpend: currentOverall.totalSpend,
-    totalSpendChangePct: windows.trendAvailable ? percentChange(currentOverall.totalSpend, previousOverall.totalSpend) : null,
+    totalSpendChangePct: windows.trendAvailable ? percentChange(trendCurrentOverall.totalSpend, previousOverall.totalSpend) : null,
     costPerMillion: currentOverall.costPerMillion,
-    costPerMillionChangePct: windows.trendAvailable ? percentChange(currentOverall.costPerMillion, previousOverall.costPerMillion) : null,
+    costPerMillionChangePct: windows.trendAvailable ? percentChange(trendCurrentOverall.costPerMillion, previousOverall.costPerMillion) : null,
     unavailableCostCount: selectedUnavailableCostCount,
     requests: currentOverall.requests,
     errors: currentOverall.errors,
@@ -250,8 +255,8 @@ function buildSummary(records, options = {}) {
   return {
     latestDate: maxDate,
     selected: { service: serviceFilter || "all", from, to },
-    focusWindow: windows.current,
-    comparison: { mode: windows.mode, current: windows.current, previous: windows.previous, trendAvailable: windows.trendAvailable, skippedDates: windows.skipped || [] },
+    focusWindow: windows.focus,
+    comparison: { mode: windows.mode, current: windows.current, previous: windows.previous, focus: windows.focus, trendAvailable: windows.trendAvailable, skippedDates: windows.skipped || [] },
     metrics,
     services: serviceMetrics,
     insights,
