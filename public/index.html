@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Service operations | Usage overview</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Service operations overview">
+        <span class="brand-mark" aria-hidden="true">S</span>
+        <span>Service operations</span>
+      </a>
+      <div class="header-meta">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span>Usage data as of <strong id="as-of-date">Loading</strong></span>
+      </div>
+    </header>
+
+    <main>
+      <section class="attention-panel" aria-labelledby="attention-title">
+        <div class="attention-heading">
+          <div>
+            <p class="eyebrow">Start here</p>
+            <h1 id="attention-title">Needs attention <span id="attention-count" class="attention-count">Loading</span></h1>
+          </div>
+          <span id="attention-state" class="attention-state">Checking services</span>
+        </div>
+        <div id="insights-list" class="insights-list" aria-live="polite">
+          <p class="muted">Loading the latest service signals…</p>
+        </div>
+      </section>
+
+      <section class="filter-panel panel" aria-label="Dashboard filters">
+        <div class="filter-heading">
+          <div>
+            <p class="eyebrow">Explore usage</p>
+            <h2>Filters</h2>
+          </div>
+          <button id="reset-filters" class="button button-quiet" type="button">Reset</button>
+        </div>
+        <form id="filters-form" class="filters-grid">
+          <label class="field service-field">
+            <span>Service</span>
+            <select id="service-filter" name="service">
+              <option value="all">All services</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>From</span>
+            <input id="from-filter" name="from" type="date" required>
+          </label>
+          <label class="field">
+            <span>To</span>
+            <input id="to-filter" name="to" type="date" required>
+          </label>
+          <button class="button button-primary apply-button" type="submit">Apply filters</button>
+        </form>
+        <p id="filter-error" class="inline-error" role="alert" hidden></p>
+      </section>
+
+      <section class="kpi-grid" aria-label="Key service metrics" aria-live="polite">
+        <article class="kpi-card panel">
+          <div class="kpi-topline"><span class="kpi-icon icon-red" aria-hidden="true">%</span><span class="kpi-label">Weighted error rate</span></div>
+          <strong id="kpi-error-rate" class="kpi-value">—</strong>
+          <div id="trend-error-rate" class="trend muted">Loading comparison…</div>
+          <p class="kpi-context">Errors divided by requests in the focus window</p>
+        </article>
+        <article class="kpi-card panel">
+          <div class="kpi-topline"><span class="kpi-icon icon-purple" aria-hidden="true">↗</span><span class="kpi-label">Peak service p95</span></div>
+          <strong id="kpi-p95" class="kpi-value">—</strong>
+          <div id="kpi-p95-service" class="kpi-subvalue">—</div>
+          <div id="trend-p95" class="trend muted">Loading comparison…</div>
+          <p class="kpi-context">Highest reported daily p95 in the focus window</p>
+        </article>
+        <article class="kpi-card spend-card panel">
+          <div class="kpi-topline"><span class="kpi-icon icon-teal" aria-hidden="true">$</span><span class="kpi-label">Spend</span></div>
+          <div class="spend-metrics">
+            <div>
+              <span class="mini-label">Total spend</span>
+              <strong id="kpi-spend" class="kpi-value">—</strong>
+              <div id="trend-spend" class="trend muted">Loading comparison…</div>
+            </div>
+            <div class="spend-divider" aria-hidden="true"></div>
+            <div>
+              <span class="mini-label">Per 1M requests</span>
+              <strong id="kpi-cost-unit" class="kpi-value kpi-value-small">—</strong>
+              <div id="trend-cost-unit" class="trend muted">Loading comparison…</div>
+            </div>
+          </div>
+          <p id="spend-note" class="kpi-context">Cost efficiency uses rows with an available cost.</p>
+        </article>
+      </section>
+
+      <section class="chart-grid" aria-label="Usage charts">
+        <article class="panel chart-card">
+          <div class="section-heading">
+            <div><p class="eyebrow">Volume and reliability</p><h2>Daily service trend</h2></div>
+            <span id="trend-range-label" class="range-label">Selected range</span>
+          </div>
+          <div class="chart-wrap"><canvas id="daily-chart" role="img" aria-label="Daily requests and error rate"></canvas></div>
+          <p id="daily-chart-fallback" class="chart-fallback" hidden>Chart library unavailable. Daily totals are still available in the service table.</p>
+        </article>
+        <article class="panel chart-card">
+          <div class="section-heading">
+            <div><p class="eyebrow">Compare services</p><h2>Error rate by service</h2></div>
+            <span id="service-chart-range-label" class="range-label">Lower is better</span>
+          </div>
+          <div class="chart-wrap"><canvas id="service-chart" role="img" aria-label="Error rate comparison by service"></canvas></div>
+          <p id="service-chart-fallback" class="chart-fallback" hidden>Chart library unavailable. Service rates are listed in the table below.</p>
+        </article>
+      </section>
+
+      <section class="panel table-panel" aria-labelledby="services-title">
+        <div class="section-heading table-heading">
+          <div><p class="eyebrow">Service health</p><h2 id="services-title">Service overview</h2></div>
+          <label class="field search-field"><span>Search services</span><input id="table-search" type="search" placeholder="Find a service…" autocomplete="off"></label>
+        </div>
+        <p id="table-window-note" class="table-window-note">Status uses the focus window shown above.</p>
+        <div id="table-error" class="state-box error-state" role="alert" hidden></div>
+        <div id="table-empty" class="state-box" hidden>No services match this search or filter.</div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr>
+              <th scope="col"><button class="sort-button" data-sort="service" type="button">Service <span aria-hidden="true">↕</span></button></th>
+              <th scope="col"><button class="sort-button" data-sort="status" type="button">Status <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="numeric"><button class="sort-button" data-sort="requests" type="button">Requests <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="numeric"><button class="sort-button" data-sort="errors" type="button">Errors <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="numeric"><button class="sort-button" data-sort="errorRate" type="button">Error rate <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="numeric"><button class="sort-button" data-sort="averageP95Ms" type="button">Avg p95 <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="numeric"><button class="sort-button" data-sort="totalSpend" type="button">Spend <span aria-hidden="true">↕</span></button></th>
+              <th scope="col" class="numeric"><button class="sort-button" data-sort="costPerMillion" type="button">Cost / 1M <span aria-hidden="true">↕</span></button></th>
+            </tr></thead>
+            <tbody id="services-table-body"><tr><td colspan="8" class="muted">Loading service data…</td></tr></tbody>
+          </table>
+        </div>
+        <div id="table-loading" class="loading-bar" hidden>Refreshing dashboard…</div>
+      </section>
+
+      <details class="panel quality-panel" id="quality-panel">
+        <summary>
+          <span><span class="eyebrow">Traceable numbers</span><strong>Data quality</strong></span>
+          <span id="quality-count" class="quality-count">Loading</span>
+        </summary>
+        <p class="quality-intro">Only changes, dropped or quarantined rows, unavailable values, and coverage gaps are listed here. Incident outliers appear in Needs attention.</p>
+        <div id="quality-list" class="quality-list"><p class="muted">Loading data-quality notes…</p></div>
+      </details>
+      <footer class="footer-note">Trends compare the current focus window with the prior window. Percentage changes are omitted when the prior value is zero or unavailable.</footer>
+    </main>
+  </div>
+</body>
+</html>

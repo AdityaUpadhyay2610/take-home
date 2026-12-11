@@ -1,0 +1,15 @@
+{
+  "name": "service-usage-ops-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A small operations dashboard for service usage, reliability, latency, and spend.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "profile": "node scripts/profile.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0"
+  }
+}
